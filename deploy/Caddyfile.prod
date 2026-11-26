@@ -1,0 +1,56 @@
+# Caddy — produção (Oracle Cloud, HTTPS automático via Let's Encrypt).
+# Variáveis de ambiente (ver deploy/env.prod.template):
+#   DOMAIN=checkin.example.com
+#   API_UPSTREAM=127.0.0.1:8000
+#   EXTRA_CONNECT_ORIGINS=https://192.168.0.30   # vazio se não usar fallback
+# Validar: caddy validate --config deploy/Caddyfile.prod --adapter caddyfile
+# Rodar:   caddy run --config deploy/Caddyfile.prod --adapter caddyfile
+
+{
+	admin off
+	# Access log com redação: Caddy já REDACTA Authorization/Cookie por default;
+	# as linhas abaixo removem campos extras e valores de query (sem body).
+	log {
+		output stdout
+		format filter {
+			request>uri query {
+				replace token REDACTED
+				replace email REDACTED
+			}
+			request>headers>Authorization delete
+			request>headers>Cookie delete
+			request>headers>User-Agent delete
+			resp_headers>Set-Cookie delete
+			wrap json
+		}
+	}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		# A câmera exige contexto seguro; worker-src blob: é do vite-plugin-pwa.
+		# EXTRA_CONNECT_ORIGINS permite a troca manual para a LAN sem quebrar CSP.
+		Content-Security-Policy "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' {$EXTRA_CONNECT_ORIGINS}; media-src 'self'; worker-src 'self' blob:"
+		Permissions-Policy "camera=(self), geolocation=(), microphone=()"
+		-Server
+	}
+
+	@api path /api/*
+	handle @api {
+		reverse_proxy {$API_UPSTREAM} {
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle {
+		root * /srv/bourbonAPP/pwa/dist
+		try_files {path} /index.html
+		file_server
+	}
+}

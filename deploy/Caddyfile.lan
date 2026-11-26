@@ -1,0 +1,55 @@
+# Caddy — fallback LAN (hotspot dedicado, CA interna pré-instalada nos celulares).
+# Variáveis de ambiente (ver deploy/env.lan.template):
+#   LAN_HOST=192.168.0.30
+#   API_UPSTREAM=127.0.0.1:8000
+#   EXTRA_CONNECT_ORIGINS=https://checkin.example.com
+# Certificados gerados por deploy/ca/create-host-cert.sh em deploy/ca/.
+# Validar: caddy validate --config deploy/Caddyfile.lan --adapter caddyfile
+# Rodar:   caddy run --config deploy/Caddyfile.lan --adapter caddyfile
+
+{
+	admin off
+	log {
+		output stdout
+		format filter {
+			request>uri query {
+				replace token REDACTED
+				replace email REDACTED
+			}
+			request>headers>Authorization delete
+			request>headers>Cookie delete
+			request>headers>User-Agent delete
+			resp_headers>Set-Cookie delete
+			wrap json
+		}
+	}
+}
+
+{$LAN_HOST} {
+	tls /etc/caddy/lan/lan.crt /etc/caddy/lan/lan.key
+
+	encode gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Content-Security-Policy "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' {$EXTRA_CONNECT_ORIGINS}; media-src 'self'; worker-src 'self' blob:"
+		Permissions-Policy "camera=(self), geolocation=(), microphone=()"
+		-Server
+	}
+
+	@api path /api/*
+	handle @api {
+		reverse_proxy {$API_UPSTREAM} {
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle {
+		root * /srv/bourbonAPP/pwa/dist
+		try_files {path} /index.html
+		file_server
+	}
+}

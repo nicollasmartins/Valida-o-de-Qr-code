@@ -1,0 +1,17 @@
+# Stack cravada do Projeto 7 (wheels py3-none-any / compatíveis com Termux bionic).
+# Produção Oracle (aarch64/glibc, py3.14): deploy/requirements.prod.lock.txt.
+# Divergências do ambiente real (Termux nativo, Python 3.13, libc bionic):
+#   - psycopg é instalação pura (ctypes) sobre a libpq do Termux: sem extra [binary]
+#     (não existem wheels manylinux aarch64 para bionic).
+#   - cryptography 50.0.1 é o pin de produção (glibc); no Termux bionic o
+#     pacote nativo 48.0.1 pode ser usado via --system-site-packages (ADR 13).
+Django==5.2.17
+djangorestframework==3.17.2
+psycopg==3.2.13
+PyJWT[crypto]==2.10.1
+cryptography==50.0.1
+segno==1.6.6
+reportlab==4.5.1
+pypdf==6.4.2
+gunicorn==23.0.0
+django-cors-headers==4.7.0
