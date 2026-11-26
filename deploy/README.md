@@ -19,7 +19,9 @@ deploy e nunca versione `.env`, `secrets/` ou dumps.
 
 1. **DNS:** criar registro `A` de `checkin.example.com` → IP público da VM.
    Aguardar propagação antes de pedir o certificado; o Caddy emite via Let's
-   Encrypt automaticamente no primeiro start.
+   Encrypt automaticamente no primeiro start. Para um link temporário sem
+   domínio próprio, use um subdomínio DuckDNS (ex.: `mrp2026.duckdns.org`)
+   apontando para o mesmo IP — ver `deploy/GO_LIVE.md`.
 2. **Dependências (wheels + hashes):** na VM aarch64/glibc com Python 3.14:
 
    ```bash
